@@ -28,9 +28,9 @@
   }
 
   #title {
-    position: fixed; top: 2vh; left: 0; right: 0; margin: 0;
+    position: fixed; top: 2vh; left: 0; right: 0; margin: 0; padding: 0 12px;
     text-align: center;
-    font: 700 clamp(26px, 6vw, 58px) "Dancing Script", cursive;
+    font: 700 clamp(28px, 6vw, 58px) "Dancing Script", cursive;
     color: #ff5c8a;
     text-shadow: 0 0 10px rgba(255, 45, 95, .8), 0 0 28px rgba(255, 45, 95, .45);
     opacity: 0; transform: translateY(-18px) scale(.96);
@@ -43,7 +43,8 @@
   #gift {
     position: fixed; left: calc(50% - 85px); top: calc(50% - 95px);
     width: 170px; height: 170px; padding: 0;
-    background: none; border: 0; cursor: pointer;
+    background: none; border: 0; cursor: pointer; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     animation: wiggle 2.4s ease-in-out infinite;
   }
   #gift::before {
@@ -174,13 +175,13 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp01 = v => Math.min(1, Math.max(0, v));
 const TAU = 2 * Math.PI;
 
-function heartCurve(scale, points = 600) {
+function heartCurve(sx, sy, points = 600) {
   const curve = [];
   for (let i = 0; i < points; i++) {
     const t = TAU * i / points;
     const x = 16 * Math.sin(t) ** 3;
     const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-    curve.push([x * scale, -y * scale]);  // canvas y grows downward
+    curve.push([x * sx, -y * sy]);  // canvas y grows downward
   }
   return curve;
 }
@@ -193,13 +194,15 @@ function colorFor(t, outline) {
 }
 
 // Outline phrases along the curve, then fill rows top to bottom around the name; nothing overlaps.
-function layout(scale, name) {
-  const curve = heartCurve(scale);
+function layout(scale, sy, name) {
+  const curve = heartCurve(scale, sy);
   const ys = curve.map(p => p[1]);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const outlineSize = 0.6 * scale;
-  const fillSizes = [0.4, 0.45, 0.5, 0.56].map(k => k * scale);
-  const rowGap = 0.56 * scale, pad = 0.05 * scale, step = 0.1 * scale;
+  // On phones the heart is small, so text gets a floor size to stay readable (fewer, bigger phrases).
+  const ts = Math.max(scale, 19);
+  const outlineSize = 0.6 * ts;
+  const fillSizes = [0.4, 0.45, 0.5, 0.56].map(k => k * ts);
+  const rowGap = 0.56 * ts, pad = 0.05 * ts, step = 0.1 * ts;
   const spots = [];
   const boxes = [[name.x - name.w / 2 - scale * 0.4, name.y - name.size * 0.6,
                   name.x + name.w / 2 + scale * 0.4, name.y + name.size * 0.48]];
@@ -209,13 +212,18 @@ function layout(scale, name) {
   function place(x, y, text, size, outline) {
     const w = measure(text, size) / 2 + pad, h = size * 0.5;
     const box = [x - w, y - h, x + w, y + h];
+    if (cx + box[0] < 4 || cx + box[2] > W - 4) return false;  // keep every phrase on screen
     if (boxes.some(b => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) return false;
     boxes.push(box);
     spots.push({ x, y, text, font: font(size), color: colorFor((y - minY) / (maxY - minY), outline) });
     return true;
   }
 
-  for (let i = 0; i < curve.length; i += 2) place(curve[i][0], curve[i][1], pick(PHRASES), outlineSize, true);
+  for (let i = 0; i < curve.length; i += 2) {
+    for (let tries = 0; tries < 4; tries++) {  // a shorter phrase may fit where a long one doesn't
+      if (place(curve[i][0], curve[i][1], pick(PHRASES), outlineSize, true)) break;
+    }
+  }
   const outlineCount = spots.length;
 
   for (let y = minY + rowGap / 2; y < maxY; y += rowGap) {
@@ -289,16 +297,24 @@ function setup() {
     ({ x: rand(0, W), y: rand(0, H), r: rand(0.2, 1.4), phase: rand(0, TAU), speed: rand(0.0008, 0.0028) }));
 
   // Fit the heart below the title (the curve is 32 units wide and 29 tall).
+  // Narrow (portrait) screens use more of the width; phrases are kept on screen in layout().
+  title.style.top = "2vh";
   const top = title.offsetTop + title.offsetHeight;
-  const scale = Math.min(W / 42, (H - top - 10) / 33);  // extra width room for long phrases
+  const fitH = (H - top - 10) / 33;
+  const scale = Math.min(W / (W < H ? 35 : 42), fitH);
+  // Phones in portrait have height to spare: stretch the heart a little taller to fill it.
+  const sy = W < H ? Math.min(scale * 1.3, fitH) : scale;
   cx = W / 2;
-  cy = top + (H - top) / 2 - 2.5 * scale;  // shift up: the heart is taller below its origin
+  cy = top + (H - top) / 2 - 2.5 * sy;  // shift up: the heart is taller below its origin
+  // On tall screens there is room to spare: bring the title down next to the heart.
+  const heartTop = cy - 13 * sy;
+  title.style.top = Math.max(title.offsetTop, heartTop - title.offsetHeight - 2 * scale) + "px";
   love.style.transformOrigin = `${cx}px ${cy}px`;
 
   const size = 4.4 * scale;
   nx.font = `${size}px ${NAME_FONT}`;
-  name = { x: 0, y: -2.2 * scale, size, w: nx.measureText(NAME).width, font: nx.font };
-  ({ spots, outlineCount } = layout(scale, name));
+  name = { x: 0, y: -2.2 * sy, size, w: nx.measureText(NAME).width, font: nx.font };
+  ({ spots, outlineCount } = layout(scale, sy, name));
   delay = DRAW_MS / spots.length;
   baked = 0;
   if (opened && !heartRunning) { heartRunning = true; requestAnimationFrame(heartFrame); }
