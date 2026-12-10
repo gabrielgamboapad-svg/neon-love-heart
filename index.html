@@ -3,15 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Love Heart</title>
+<title>Para Janeth ❤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  canvas { display: block; }
+
+  #heart {
+    display: block;
+    opacity: 0;
+    transform: translateY(12%) scale(0.08);
+    transform-origin: 50% 55%;
+    transition: transform 1.6s cubic-bezier(.2, .9, .3, 1.15), opacity .5s;
+  }
+  #heart.show { opacity: 1; transform: none; }
+
+  #title {
+    position: fixed; top: 2vh; left: 0; right: 0; margin: 0;
+    text-align: center;
+    font: 700 clamp(26px, 6vw, 58px) "Dancing Script", cursive;
+    color: #ff4d6d;
+    text-shadow: 0 0 12px rgba(255, 45, 95, .8), 0 0 30px rgba(255, 45, 95, .45);
+    opacity: 0; transform: translateY(-16px);
+    transition: opacity 1.4s ease .4s, transform 1.4s ease .4s;
+    pointer-events: none;
+  }
+  #title.show { opacity: 1; transform: none; }
+
+  /* Gift box */
+  #gift {
+    position: fixed; left: calc(50% - 85px); top: calc(50% - 95px);
+    width: 170px; height: 170px; padding: 0;
+    background: none; border: 0; cursor: pointer;
+    animation: wiggle 2.4s ease-in-out infinite;
+  }
+  #gift:focus-visible { outline: 2px solid #ff8fab; outline-offset: 10px; border-radius: 14px; }
+  #gift.open { animation: none; pointer-events: none; }
+  .box, .lid {
+    position: absolute;
+    background:
+      linear-gradient(90deg, transparent 43%, #ffd166 43%, #ffd166 57%, transparent 57%),
+      linear-gradient(#ff3d71, #c9184a);
+    border-radius: 6px;
+  }
+  .box {
+    bottom: 0; left: 10px; width: 150px; height: 112px;
+    box-shadow: 0 0 45px rgba(255, 46, 99, .45);
+    transition: transform .7s ease .2s, opacity .6s ease .35s;
+  }
+  .lid {
+    bottom: 106px; left: 0; width: 170px; height: 36px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, .35);
+    transition: transform .8s cubic-bezier(.3, 1.4, .5, 1), opacity .5s ease .4s;
+  }
+  .lid::before, .lid::after {
+    content: ""; position: absolute; bottom: 30px;
+    width: 34px; height: 30px; border: 8px solid #ffd166;
+  }
+  .lid::before { left: 39px; border-radius: 50% 50% 0 50%; transform: rotate(-18deg); }
+  .lid::after { left: 81px; border-radius: 50% 50% 50% 0; transform: rotate(18deg); }
+  #gift.open .lid { transform: translate(-70px, -260px) rotate(-40deg); opacity: 0; }
+  #gift.open .box { transform: translateY(50px) scale(.5); opacity: 0; }
+
+  #hint {
+    position: fixed; left: 0; right: 0; top: calc(50% + 95px); margin: 0;
+    text-align: center; color: #ff8fab;
+    font: 700 26px "Dancing Script", cursive;
+    animation: pulse 1.6s ease-in-out infinite;
+    transition: opacity .4s;
+    pointer-events: none;
+  }
+  #hint.hide { opacity: 0; animation: none; }
+
+  @keyframes wiggle {
+    0%, 70%, 100% { transform: rotate(0); }
+    76% { transform: rotate(-6deg); }
+    82% { transform: rotate(6deg); }
+    88% { transform: rotate(-4deg); }
+    94% { transform: rotate(3deg); }
+  }
+  @keyframes pulse { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) {
+    #gift, #hint { animation: none; }
+  }
 </style>
 </head>
 <body>
-<canvas id="heart" role="img" aria-label="Corazón animado formado por 'te amo' en 61 idiomas"></canvas>
+<h1 id="title">Te amo en todos los idiomas</h1>
+<canvas id="heart" role="img" aria-label="Corazón formado por 'te amo' en 61 idiomas, con el nombre Janeth en el centro"></canvas>
+<button id="gift" aria-label="Abrir el regalo"><span class="lid"></span><span class="box"></span></button>
+<p id="hint">Toca el regalo</p>
 <script>
+const NAME = "Janeth";
 const PHRASES = [
   // Europe
   "Te amo", "Te quiero", "I love you", "Je t'aime", "Ti amo", "Eu te amo", "Ich liebe dich",
@@ -37,13 +121,18 @@ const COLORS = ["#ff2020", "#ff3030", "#e81c1c", "#ff4500", "#ff5a36"];
 
 // Speed knobs: raise DELAY_MS to slow the drawing down.
 const DELAY_MS = 40;   // time between one phrase and the next
-const FADE_MS = 400;  // how long each phrase takes to light up
+const FADE_MS = 400;   // how long each phrase takes to light up
 
 const FONT = '"Segoe UI", system-ui, sans-serif';
+const NAME_FONT = '"Great Vibes", "Dancing Script", cursive';
 const canvas = document.getElementById("heart");
 const ctx = canvas.getContext("2d");
+const title = document.getElementById("title");
+const gift = document.getElementById("gift");
+const hint = document.getElementById("hint");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pick = list => list[Math.floor(Math.random() * list.length)];
+const clamp01 = v => Math.min(1, Math.max(0, v));
 
 function heartCurve(scale, points = 600) {
   const curve = [];
@@ -56,13 +145,15 @@ function heartCurve(scale, points = 600) {
   return curve;
 }
 
-// Outline phrases along the curve, then fill rows top to bottom; nothing overlaps.
-function layout(scale) {
+// Outline phrases along the curve, then fill rows top to bottom around the name; nothing overlaps.
+function layout(scale, name) {
   const curve = heartCurve(scale);
   const outlineSize = 0.6 * scale;
   const fillSizes = [0.38, 0.43, 0.49, 0.54].map(k => k * scale);
   const rowGap = 0.65 * scale, pad = 0.12 * scale, step = 0.25 * scale;
-  const spots = [], boxes = [];
+  const spots = [];
+  const boxes = [[name.x - name.w / 2 - pad * 3, name.y - name.size * 0.62,
+                  name.x + name.w / 2 + pad * 3, name.y + name.size * 0.5]];
   const font = size => `bold ${size}px ${FONT}`;
   const measure = (text, size) => { ctx.font = font(size); return ctx.measureText(text).width; };
 
@@ -76,6 +167,7 @@ function layout(scale) {
   }
 
   for (let i = 0; i < curve.length; i += 4) place(curve[i][0], curve[i][1], pick(PHRASES), outlineSize);
+  const outlineCount = spots.length;
 
   const ys = curve.map(p => p[1]);
   const maxY = Math.max(...ys);
@@ -96,10 +188,11 @@ function layout(scale) {
       }
     }
   }
-  return spots;
+  return { spots, outlineCount };
 }
 
-let spots = [], start = 0, cx = 0, cy = 0, width = 0, height = 0, running = false;
+let spots = [], outlineCount = 0, name = null;
+let start = 0, cx = 0, cy = 0, width = 0, height = 0, opened = false, running = false;
 
 function setup() {
   const dpr = window.devicePixelRatio || 1;
@@ -113,13 +206,44 @@ function setup() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // Fit the heart to the window (the curve is 32 units wide and 29 tall).
-  const scale = Math.min(width / 42, height / 33);  // extra width room for long outline phrases
+  // Fit the heart below the title (the curve is 32 units wide and 29 tall).
+  const top = title.offsetTop + title.offsetHeight;
+  const scale = Math.min(width / 42, (height - top - 10) / 33);  // extra width room for long phrases
   cx = width / 2;
-  cy = height / 2 - 2.5 * scale;  // shift up: the heart is taller below its origin
-  spots = layout(scale);
-  start = reduceMotion ? -1e9 : performance.now() + 500;
-  if (!running) { running = true; requestAnimationFrame(frame); }
+  cy = top + (height - top) / 2 - 2.5 * scale;  // shift up: the heart is taller below its origin
+
+  const size = 4.4 * scale;
+  ctx.font = `${size}px ${NAME_FONT}`;
+  name = { x: 0, y: -2.2 * scale, size, w: ctx.measureText(NAME).width, font: ctx.font };
+  ({ spots, outlineCount } = layout(scale, name));
+  if (opened && !running) { running = true; requestAnimationFrame(frame); }
+}
+
+// The name is written left to right while the heart fills from top to bottom.
+function drawName(progress) {
+  const { x, y, size, w, font } = name;
+  const left = cx + x - w / 2 - size * 0.3, full = w + size * 0.6;
+  const edge = left + full * progress;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, cy + y - size, edge - left, size * 2);
+  ctx.clip();
+  ctx.font = font;
+  ctx.shadowColor = "#ff2a6d";
+  ctx.shadowBlur = size * 0.35;
+  ctx.fillStyle = "#fff0f5";
+  ctx.fillText(NAME, cx + x, cy + y);
+  ctx.restore();
+  if (progress < 1) {  // glowing "pen tip"
+    ctx.save();
+    ctx.shadowColor = "#fff";
+    ctx.shadowBlur = size * 0.4;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(edge, cy + y, size * 0.05, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function frame(now) {
@@ -135,13 +259,32 @@ function frame(now) {
     ctx.fillText(s.text, cx + s.x, cy + s.y);
   }
   ctx.globalAlpha = 1;
-  running = elapsed < (spots.length - 1) * DELAY_MS + FADE_MS;
+  const fillStart = outlineCount * DELAY_MS;
+  const fillTime = Math.max(1, (spots.length - outlineCount) * DELAY_MS);
+  const progress = clamp01((elapsed - fillStart) / fillTime);
+  if (progress > 0) drawName(progress);
+  running = progress < 1 || elapsed < (spots.length - 1) * DELAY_MS + FADE_MS;
   if (running) requestAnimationFrame(frame);
 }
 
+gift.addEventListener("click", () => {
+  if (opened) return;
+  opened = true;
+  gift.classList.add("open");
+  hint.classList.add("hide");
+  setTimeout(() => {
+    canvas.classList.add("show");
+    title.classList.add("show");
+    start = reduceMotion ? -1e9 : performance.now();
+    if (!running) { running = true; requestAnimationFrame(frame); }
+  }, reduceMotion ? 0 : 550);
+  setTimeout(() => { gift.hidden = true; }, 1400);
+});
+
 let resizeTimer;
 addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(setup, 200); });
-setup();
+// Measure the name with its real script font, not the fallback.
+document.fonts.load(`40px "Great Vibes"`).catch(() => {}).finally(setup);
 </script>
 </body>
 </html>
