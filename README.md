@@ -2,7 +2,9 @@
 
 Un corazón animado que se dibuja con "te amo" en 61 idiomas: primero el contorno y después el relleno, fila por fila, con un brillo tipo neón.
 
-## Cómo correrlo
+**Míralo en línea:** https://gabrielgamboapad-svg.github.io/neon-love-heart/
+
+## Cómo correrlo en tu PC
 
 Solo necesitas Python 3 (Tkinter viene incluido):
 
