@@ -27,9 +27,9 @@ PHRASES = [
 COLORS = ["#ff2020", "#ff3030", "#e81c1c", "#ff4500", "#ff5a36"]
 
 # Speed knobs: raise DELAY_MS to slow the drawing down.
-DELAY_MS = 80    # time between one phrase and the next
+DELAY_MS = 40   # time between one phrase and the next
 FADE_STEPS = 12    # how many steps each phrase takes to light up
-FADE_MS = 45       # time per light-up step
+FADE_MS = 33      # time per light-up step
 ROW_GAP = 16       # vertical space between fill rows
 OUTLINE_SIZE = 11
 FILL_SIZES = (7, 8, 9, 10)
