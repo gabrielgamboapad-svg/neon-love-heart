@@ -69,12 +69,13 @@ def layout(curve, measure, line_height):
         xs = sorted(x1 + (y - y1) * (x2 - x1) / (y2 - y1)
                     for (x1, y1), (x2, y2) in edges if (y1 <= y) != (y2 <= y))
         for left, right in zip(xs[::2], xs[1::2]):
-            x = left
-            while x < right:
+            x, misses = left, 0
+            while x < right and misses < 15:
                 text, size = random.choice(PHRASES), random.choice(FILL_SIZES)
                 half = measure(text, size) / 2
                 if x + 2 * half > right:
-                    break
+                    misses += 1  # too long: try a shorter phrase
+                    continue
                 x += 2 * half + 6 if place(x + half, y, text, size) else 6
         y += ROW_GAP
     return spots

@@ -180,10 +180,10 @@ function layout(scale, name) {
     });
     xs.sort((a, b) => a - b);
     for (let j = 0; j + 1 < xs.length; j += 2) {
-      for (let x = xs[j]; x < xs[j + 1];) {
+      for (let x = xs[j], misses = 0; x < xs[j + 1] && misses < 15;) {
         const text = pick(PHRASES), size = pick(fillSizes);
         const width = measure(text, size);
-        if (x + width > xs[j + 1]) break;
+        if (x + width > xs[j + 1]) { misses++; continue; }  // too long: try a shorter phrase
         x += place(x + width / 2, y, text, size) ? width + step : step;
       }
     }
