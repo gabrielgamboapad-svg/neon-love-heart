@@ -175,7 +175,7 @@
 <p id="hint">Toca tu regalo</p>
 <p id="msg">Y en cada idioma, te elijo a ti<small id="tapHint">Toca la pantalla</small></p>
 <button id="mute" aria-label="Silenciar la música"></button>
-<audio id="song" src="cancion.mp3" loop preload="auto"></audio>
+<audio id="song" src="cancion.mp3#t=41.5" preload="auto"></audio>
 <script>
 const NAME = "Janeth";
 const PHRASES = [
@@ -204,6 +204,9 @@ const PHRASES = [
 const DRAW_MS = 12000;  // how long the whole heart takes to draw
 const FADE_MS = 450;    // how long each phrase takes to pop in
 const SONG_VOLUME = 0.3;  // cancion.mp3 volume, 0 to 1 (kept low so it plays softly)
+// The song starts in the short pause just before the chorus comes in at 0:43 (the #t= in
+// its src), and goes back there each time it ends.
+const SONG_START = 41.5;
 
 const FONT = '"Segoe UI", system-ui, sans-serif';
 const NAME_FONT = '"Great Vibes", cursive';
@@ -697,9 +700,10 @@ gift.addEventListener("click", () => {
     const song = $("song"), songGain = ac.createGain();
     songGain.gain.value = 0;
     ac.createMediaElementSource(song).connect(songGain).connect(master);
+    song.addEventListener("ended", () => { song.currentTime = SONG_START; song.play(); });
     song.play().then(() => {
       songGain.gain.setValueAtTime(0, ac.currentTime);
-      songGain.gain.linearRampToValueAtTime(SONG_VOLUME, ac.currentTime + 4);
+      songGain.gain.linearRampToValueAtTime(SONG_VOLUME, ac.currentTime + 1.2);
     }).catch(() => {
       nextBar = ac.currentTime + 1.2;
       setInterval(scheduleMusic, 300);
