@@ -151,6 +151,21 @@
   #hint.hide { opacity: 0; }
   #hint.hide .main { animation: none; }
 
+  /* The first scene after the gift opens: one large line, alone in the center. */
+  #dedication {
+    position: fixed; left: 0; right: 0; top: 50%; margin: 0 auto; padding: 0 22px; max-width: 15em;
+    text-align: center; text-wrap: balance; pointer-events: none;
+    color: #f7e4d2; font: italic 500 clamp(36px, 10vw, 68px)/1.2 "Cormorant Garamond", Georgia, serif;
+    text-shadow: 0 0 22px rgba(232, 67, 111, .45), 0 0 4px rgba(226, 196, 141, .45);
+    opacity: 0; transform: translateY(-50%) translateY(14px) scale(.97); filter: blur(8px);
+    transition: opacity 1.4s ease, transform 1.6s cubic-bezier(.2, .8, .2, 1), filter 1.4s ease;
+  }
+  #dedication.show { opacity: 1; transform: translateY(-50%); filter: none; }
+  #dedication.hide {
+    opacity: 0; transform: translateY(-50%) translateY(-12px); filter: blur(6px); visibility: hidden;
+    transition: opacity 1.2s ease, transform 1.2s ease, filter 1.2s ease, visibility 0s 1.2s;
+  }
+
   /* While the heart is forming: a quiet line where the closing line will appear. */
   #wait {
     position: fixed; left: 0; right: 0; margin: 0; padding: 0 24px; text-align: center;
@@ -361,6 +376,7 @@
     #title .w span { transition: none; }
     #love { transform: none; transition: opacity .6s; }
     #track { transform: none; transition: none; }
+    #dedication, #dedication.show, #dedication.hide { transform: translateY(-50%); filter: none; }
   }
 </style>
 </head>
@@ -375,6 +391,7 @@
 </div>
 <button id="gift" type="button" aria-label="Abrir el regalo" aria-describedby="hint"><span class="lid"></span><span class="box"></span></button>
 <p id="hint"><span class="main">Toca el regalo, Janeth</span><span class="sub">Hay algo que preparé especialmente para ti</span></p>
+<p id="dedication" aria-live="polite"></p>
 <p id="wait" aria-hidden="true">Espera… todavía me faltan muchos idiomas para decirte cuánto te amo.</p>
 <p id="msg">Y en cada idioma, te elijo a ti<br><button id="memories" type="button" aria-label="Toca aquí o la pantalla para ver nuestros recuerdos">Toca aquí o la pantalla</button></p>
 <div id="flash" aria-hidden="true"></div>
@@ -432,6 +449,8 @@ const SONG_VOLUME = 0.3;  // cancion.mp3 volume, 0 to 1 (kept low so it plays so
 // The song starts at a short pause in its calm opening (the #t= in its src), builds into the
 // chorus at 0:43, and goes back there each time it ends.
 const SONG_START = 17.5;
+const DEDICATION = "Hecho con todo mi amor para ti, amor ❤️.";
+const DEDICATION_MS = 3500;  // how long the dedication stays before the heart begins
 
 const FONT = '"Segoe UI", system-ui, sans-serif';
 const NAME_FONT = '"Great Vibes", cursive';
@@ -440,7 +459,7 @@ const bg = $("bg"), heartCv = $("heart"), nameCv = $("name"), cache = document.c
 const bgx = bg.getContext("2d"), ctx = heartCv.getContext("2d"), nx = nameCv.getContext("2d");
 const cachex = cache.getContext("2d");
 const love = $("love"), title = $("title"), gift = $("gift"), hint = $("hint");
-const msg = $("msg"), flash = $("flash"), mute = $("mute"), waitLine = $("wait"), memories = $("memories");
+const msg = $("msg"), flash = $("flash"), dedication = $("dedication"), mute = $("mute"), waitLine = $("wait"), memories = $("memories");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1128,6 +1147,7 @@ function nameFrame(now) {
   requestAnimationFrame(nameFrame);
 }
 
+let startSong = () => {};
 gift.addEventListener("click", () => {
   if (opened) return;
   opened = true;
@@ -1144,10 +1164,14 @@ gift.addEventListener("click", () => {
     songGain.gain.value = 0;
     ac.createMediaElementSource(song).connect(songGain).connect(master);
     song.addEventListener("ended", () => { song.currentTime = SONG_START; song.play(); });
-    song.play().then(() => {
+    // play() starts here, inside the tap (phones require it), but silently; the song
+    // fades in when the dedication appears.
+    const playing = song.play();
+    startSong = () => playing.then(() => {
       songGain.gain.setValueAtTime(0, ac.currentTime);
       songGain.gain.linearRampToValueAtTime(SONG_VOLUME, ac.currentTime + 2.5);
-    }).catch(() => {
+    }, () => {});
+    playing.catch(() => {
       nextBar = ac.currentTime + 1.2;
       setInterval(scheduleMusic, 300);
     });
@@ -1160,13 +1184,21 @@ gift.addEventListener("click", () => {
     gift.classList.add("open");
     if (!reduceMotion) burst(r.left + r.width / 2, r.top + r.height * 0.35);
     setTimeout(() => {
-      love.classList.add("show");
-      title.classList.add("show");
-      start = reduceMotion ? -1e9 : performance.now();
-      if (!reduceMotion) setTimeout(() => finaleDone || waitLine.classList.add("show"), 1300);
-      heartRunning = true;
-      requestAnimationFrame(heartFrame);
-      requestAnimationFrame(nameFrame);
+      dedication.textContent = DEDICATION;
+      dedication.classList.add("show");
+      startSong();
+      setTimeout(() => {
+        dedication.classList.add("hide");
+        setTimeout(() => {  // the heart begins as the dedication fades away
+          love.classList.add("show");
+          title.classList.add("show");
+          start = reduceMotion ? -1e9 : performance.now();
+          if (!reduceMotion) setTimeout(() => finaleDone || waitLine.classList.add("show"), 1300);
+          heartRunning = true;
+          requestAnimationFrame(heartFrame);
+          requestAnimationFrame(nameFrame);
+        }, reduceMotion ? 0 : 800);
+      }, DEDICATION_MS);
     }, reduceMotion ? 0 : 450);
     setTimeout(() => { gift.hidden = true; }, 1500);
   }, wait);
