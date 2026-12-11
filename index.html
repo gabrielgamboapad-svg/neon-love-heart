@@ -160,10 +160,14 @@
     opacity: 0; transform: translateY(-50%) translateY(14px) scale(.97); filter: blur(8px);
     transition: opacity 1.4s ease, transform 1.6s cubic-bezier(.2, .8, .2, 1), filter 1.4s ease;
   }
+  #dedication::before {  /* a warm glow behind the words */
+    content: ""; position: absolute; inset: -60% -15%; z-index: -1;
+    background: radial-gradient(ellipse at center, rgba(150, 28, 70, .32) 0, rgba(226, 196, 141, .07) 40%, rgba(0, 0, 0, 0) 68%);
+  }
   #dedication.show { opacity: 1; transform: translateY(-50%); filter: none; }
   #dedication.hide {
     opacity: 0; transform: translateY(-50%) translateY(-12px); filter: blur(6px); visibility: hidden;
-    transition: opacity 1.2s ease, transform 1.2s ease, filter 1.2s ease, visibility 0s 1.2s;
+    transition: opacity 1.4s ease, transform 1.4s ease, filter 1.4s ease, visibility 0s 1.4s;
   }
 
   /* While the heart is forming: a quiet line where the closing line will appear. */
@@ -256,7 +260,7 @@
   body.album #msg { opacity: 0; }
   /* Centered when it fits; on short (landscape) screens it scrolls instead of being cut. */
   .slide {
-    flex: 0 0 100%; scroll-snap-align: center; box-sizing: border-box; padding: 62px 18px 40px;
+    flex: 0 0 100%; scroll-snap-align: center; box-sizing: border-box; padding: 62px 18px 48px;
     display: flex; flex-direction: column; align-items: center; text-align: center; overflow-y: auto;
   }
   .slide picture { display: contents; }
@@ -278,14 +282,14 @@
 
   #galleryX, #count, .nav { position: absolute; z-index: 1; color: var(--gold); }
   #galleryX {
-    top: 10px; left: 10px; height: 42px; padding: 0 16px 0 13px; border-radius: 21px; cursor: pointer;
+    top: 10px; left: 10px; height: 44px; padding: 0 16px 0 13px; border-radius: 22px; cursor: pointer;
     background: rgba(30, 4, 14, .55); border: 1px solid rgba(226, 196, 141, .4);
     font: 500 13px "Cormorant Garamond", Georgia, serif; letter-spacing: .2em; text-transform: uppercase;
   }
   #galleryX:hover { background: rgba(107, 18, 50, .6); }
   #count {
     top: 10px; left: 50%; margin: 0; transform: translateX(-50%); pointer-events: none;
-    font: 500 15px/42px "Cormorant Garamond", Georgia, serif; letter-spacing: .25em;
+    font: 500 15px/44px "Cormorant Garamond", Georgia, serif; letter-spacing: .25em;
   }
   /* Arrows for mouse and keyboard; phones swipe instead. */
   .nav {
@@ -308,22 +312,22 @@
     text-shadow: 0 0 18px rgba(232, 67, 111, .55), 0 0 4px rgba(226, 196, 141, .5);
   }
   #galleryClose {
-    padding: 11px 20px; border-radius: 30px; cursor: pointer; color: var(--gold);
+    min-height: 44px; padding: 11px 20px; border-radius: 30px; cursor: pointer; color: var(--gold);
     background: none; border: 1px solid rgba(226, 196, 141, .5);
     font: 500 13px "Cormorant Garamond", Georgia, serif; letter-spacing: .3em; text-transform: uppercase;
   }
   #galleryClose:hover, #galleryClose:focus-visible { background: rgba(226, 196, 141, .12); outline: none; }
-  #dots { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: center; gap: 1px; }
-  /* A 6px dot with a 22px touch area around it. */
+  #dots { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 1px; }
+  /* A 6px dot with a 34 × 44 px touch area around it. */
   #dots button {
-    width: 22px; height: 22px; padding: 8px; border: 0; border-radius: 50%; cursor: pointer;
+    width: 34px; height: 44px; padding: 19px 14px; border: 0; border-radius: 50%; cursor: pointer;
     background: rgba(226, 196, 141, .35); background-clip: content-box; transition: background-color .4s;
   }
   #dots button.on { background-color: var(--gold); }
   #dots button:focus-visible { outline: 1px solid var(--gold); outline-offset: -3px; }
 
   #mute {
-    position: fixed; top: 10px; right: 10px; width: 42px; height: 42px; padding: 0;
+    position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0;
     display: grid; place-items: center; color: var(--gold);
     border-radius: 50%; border: 1px solid rgba(226, 196, 141, .4);
     background: rgba(30, 4, 14, .5); cursor: pointer;
@@ -336,8 +340,8 @@
   @media (max-height: 500px) and (orientation: landscape) {
     #msg { font-size: 22px; }
     #memories { margin-top: 6px; max-width: none; min-height: 44px; padding: 9px 22px; font-size: 17px; }
-    .slide { padding-top: 58px; }
-    .slide.last img { max-height: max(110px, calc(100vh - 250px)); max-height: max(110px, calc(100dvh - 250px)); }
+    .slide { padding-top: 58px; padding-bottom: 44px; }
+    .slide.last img { max-height: max(90px, calc(100vh - 275px)); max-height: max(90px, calc(100dvh - 275px)); }
     .slide figcaption { margin-top: 10px; font-size: 19px; }
     .slide .love { margin: 2px 0 8px; font-size: 34px; }
     #galleryClose { padding: 8px 16px; }
@@ -376,7 +380,7 @@
     #title .w span { transition: none; }
     #love { transform: none; transition: opacity .6s; }
     #track { transform: none; transition: none; }
-    #dedication, #dedication.show, #dedication.hide { transform: translateY(-50%); filter: none; }
+    #dedication, #dedication.show, #dedication.hide { transform: translateY(-50%); filter: none; transition-duration: .4s; }
   }
 </style>
 </head>
@@ -449,8 +453,10 @@ const SONG_VOLUME = 0.3;  // cancion.mp3 volume, 0 to 1 (kept low so it plays so
 // The song starts at a short pause in its calm opening (the #t= in its src), builds into the
 // chorus at 0:43, and goes back there each time it ends.
 const SONG_START = 17.5;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DEDICATION = "Hecho con todo mi amor para ti, amor ❤️.";
-const DEDICATION_MS = 3500;  // how long the dedication stays before the heart begins
+const DEDICATION_MS = reduceMotion ? 2500 : 3500;  // how long the dedication stays before it fades
+const DEDICATION_FADE = reduceMotion ? 400 : 1400;  // matches #dedication.hide; the heart waits for it
 
 const FONT = '"Segoe UI", system-ui, sans-serif';
 const NAME_FONT = '"Great Vibes", cursive';
@@ -460,7 +466,6 @@ const bgx = bg.getContext("2d"), ctx = heartCv.getContext("2d"), nx = nameCv.get
 const cachex = cache.getContext("2d");
 const love = $("love"), title = $("title"), gift = $("gift"), hint = $("hint");
 const msg = $("msg"), flash = $("flash"), dedication = $("dedication"), mute = $("mute"), waitLine = $("wait"), memories = $("memories");
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp01 = v => Math.min(1, Math.max(0, v));
@@ -639,11 +644,22 @@ mute.addEventListener("click", () => {
   muted = !muted;
   mute.innerHTML = speaker(!muted);
   mute.setAttribute("aria-label", muted ? "Activar música" : "Silenciar música");
-  (muted ? ac?.suspend() : ac?.resume())?.catch(() => {});
+  setSound(!muted && !document.hidden);
 });
-document.addEventListener("visibilitychange", () => {
-  if (ac) document.hidden ? ac.suspend() : !muted && ac.resume();
-});
+document.addEventListener("visibilitychange", () => setSound(!muted && !document.hidden));
+// Muted or in the background, the song is paused (not just silenced), which saves battery on phones.
+let songStarted = false;
+function setSound(on) {
+  if (!ac) return;
+  const song = $("song");
+  if (on) {
+    ac.resume().catch(() => {});
+    if (songStarted) song.play().catch(() => {});
+  } else {
+    ac.suspend().catch(() => {});
+    if (songStarted) song.pause();
+  }
+}
 
 let W = 0, H = 0, dpr = 1, cx = 0, cy = 0;
 let spots = [], outlineCount = 0, name = null, delay = 40, baked = 0;
@@ -874,7 +890,9 @@ function sweep(now) {
   ctx.restore();
 }
 
+let albumOpen = false;  // while the album covers it, the blurred heart is not redrawn (saves battery)
 function heartFrame(now) {
+  if (albumOpen) return requestAnimationFrame(heartFrame);
   const elapsed = now - start;
   const shown = Math.min(spots.length, Math.max(0, Math.floor(elapsed / delay) + 1));
   while (baked < shown && elapsed - baked * delay >= FADE_MS) drawPhrase(cachex, spots[baked++], 1);
@@ -907,7 +925,12 @@ function finale() {
 
 // ---- Our photos: a carousel, opened by "Ver nuestros recuerdos" or a tap once the heart is complete ----
 // Add photos to fotos/ (with a .webp copy) and list them here with their size; captions repeat if there are more.
-const PHOTOS = [["fotos/1.jpg", 413, 357], ["fotos/2.jpg", 1006, 718], ["fotos/3.jpg", 960, 1280], ["fotos/4.jpg", 960, 1280]];
+const PHOTOS = [
+  ["fotos/1.jpg", 413, 357, "Los dos sentados juntos en el salón de clases, de espaldas, junto a una ventana."],
+  ["fotos/2.jpg", 1006, 718, "Los dos caminando juntos por la escuela, entre plantas y flores."],
+  ["fotos/3.jpg", 960, 1280, "Los dos sonriendo con toga y estola azul el día de la graduación, junto a un árbol."],
+  ["fotos/4.jpg", 960, 1280, "Un abrazo con toga de graduación bajo un árbol."],
+];
 const CAPTIONS = [
   "Aquí empieza mi parte favorita: tú.",
   "Contigo hasta un día normal se vuelve recuerdo.",
@@ -918,9 +941,9 @@ const SLIDE_MS = 4000;
 const gallery = $("gallery"), track = $("track"), dots = $("dots");
 const galleryX = $("galleryX"), prev = $("prev"), next = $("next"), count = $("count");
 const N = PHOTOS.length;
-track.innerHTML = PHOTOS.map(([src, w, h], i) => `<figure class="slide${i ? "" : " first"}${i === N - 1 ? " last" : ""}" style="margin:0">
+track.innerHTML = PHOTOS.map(([src, w, h, alt], i) => `<figure class="slide${i ? "" : " first"}${i === N - 1 ? " last" : ""}" style="margin:0">
   <picture><source type="image/webp" data-srcset="${src.replace(/\.jpg$/, ".webp")}">
-  <img data-src="${src}" width="${w}" height="${h}" alt="Nuestra foto ${i + 1} de ${N}" decoding="async" draggable="false"></picture>
+  <img data-src="${src}" width="${w}" height="${h}" alt="${alt}" decoding="async" draggable="false"></picture>
   <figcaption>${CAPTIONS[i % CAPTIONS.length]}</figcaption>${i ? "" : `<p class="swipe">Desliza para ver más <span aria-hidden="true">→</span></p>`}${i === N - 1
     ? `<div class="love">Te amo, Janeth</div><button id="galleryClose" type="button">Volver al corazón</button>` : ""}
 </figure>`).join("");
@@ -992,6 +1015,7 @@ function openGallery(fromLight) {
   gallery.classList.toggle("reveal", fromLight === true);
   love.classList.remove("thump", "gone");
   document.body.classList.add("album");
+  setTimeout(() => { albumOpen = gallery.classList.contains("show"); }, 1300);  // once the blur has settled
   loadPhotos();
   track.scrollLeft = 0;
   current = -1;
@@ -1005,6 +1029,7 @@ function closeGallery() {
   clearInterval(autoTimer);
   gallery.classList.remove("show", "reveal");
   document.body.classList.remove("album");  // the heart comes back into focus
+  albumOpen = false;
   msg.classList.add("show");
   msg.inert = false;
   memories.focus({ preventScroll: true });
@@ -1051,6 +1076,15 @@ function reveal() {
 addEventListener("keydown", e => {
   if (!gallery.classList.contains("show")) return;
   if (e.key === "Escape") closeGallery();
+  if (e.key === "Tab") {  // keep keyboard focus inside the album (and the music button above it)
+    const inView = b => { const r = b.getBoundingClientRect(); return !b.disabled && r.width && r.left >= 0 && r.right <= innerWidth; };
+    const f = [...gallery.querySelectorAll("button"), mute].filter(inView);
+    const i = f.indexOf(document.activeElement);
+    if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) {
+      e.preventDefault();
+      f[e.shiftKey ? f.length - 1 : 0].focus();
+    }
+  }
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") { goTo(slideAt() + (e.key === "ArrowRight" ? 1 : -1)); autoplay(); }
 });
 
@@ -1058,7 +1092,7 @@ addEventListener("keydown", e => {
 addEventListener("pointerdown", e => {
   if (!finaleDone || revealing || e.target.closest("#mute, #gallery, #memories")) return;  // the button has its own click
   if (gallery.classList.contains("show")) return;
-  explode(e.clientX, e.clientY, Math.min(W, H) * 0.1, false);
+  if (!reduceMotion) explode(e.clientX, e.clientY, Math.min(W, H) * 0.1, false);
   if (ac && !muted) note(pick([79, 81, 84, 86, 88]), ac.currentTime, 0.06);
   navigator.vibrate?.(15);
   setTimeout(reveal, 150);
@@ -1066,6 +1100,7 @@ addEventListener("pointerdown", e => {
 
 // ---- Name: written left to right while the heart fills downward, then a shine sweeps across ----
 function nameFrame(now) {
+  if (albumOpen) { lastName = 0; return requestAnimationFrame(nameFrame); }
   const dt = Math.min(0.05, (now - (lastName || now)) / 1000);
   lastName = now;
   nx.clearRect(0, 0, W, H);
@@ -1167,6 +1202,7 @@ gift.addEventListener("click", () => {
     // play() starts here, inside the tap (phones require it), but silently; the song
     // fades in when the dedication appears.
     const playing = song.play();
+    playing.then(() => { songStarted = true; }, () => {});
     startSong = () => playing.then(() => {
       songGain.gain.setValueAtTime(0, ac.currentTime);
       songGain.gain.linearRampToValueAtTime(SONG_VOLUME, ac.currentTime + 2.5);
@@ -1189,7 +1225,7 @@ gift.addEventListener("click", () => {
       startSong();
       setTimeout(() => {
         dedication.classList.add("hide");
-        setTimeout(() => {  // the heart begins as the dedication fades away
+        setTimeout(() => {  // the heart begins once the dedication has faded away
           love.classList.add("show");
           title.classList.add("show");
           start = reduceMotion ? -1e9 : performance.now();
@@ -1197,7 +1233,7 @@ gift.addEventListener("click", () => {
           heartRunning = true;
           requestAnimationFrame(heartFrame);
           requestAnimationFrame(nameFrame);
-        }, reduceMotion ? 0 : 800);
+        }, DEDICATION_FADE);
       }, DEDICATION_MS);
     }, reduceMotion ? 0 : 450);
     setTimeout(() => { gift.hidden = true; }, 1500);
