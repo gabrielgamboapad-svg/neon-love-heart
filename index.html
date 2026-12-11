@@ -26,6 +26,14 @@
     animation: beat 1.6s ease-in-out infinite;
     filter: drop-shadow(0 0 4px rgba(255, 60, 110, .35));
   }
+  /* A soft light behind the heart that pulses with each beat. */
+  #love::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(circle at var(--cx) var(--cy), rgba(255, 50, 110, .2), rgba(255, 50, 110, 0) 38%);
+    opacity: 0; transition: opacity 2s;
+  }
+  #love.beat::before { opacity: 1; animation: aura 1.6s ease-in-out infinite; }
+  @keyframes aura { 0%, 45%, 100% { opacity: .55; } 12%, 34% { opacity: 1; } }
 
   #title {
     position: fixed; top: 2vh; left: 0; right: 0; margin: 0; padding: 0 12px;
@@ -34,11 +42,17 @@
     letter-spacing: .01em;
     color: #f3dcc8;
     text-shadow: 0 0 18px rgba(255, 80, 130, .35);
-    opacity: 0; transform: translateY(-18px) scale(.96);
-    transition: opacity 1.4s ease .5s, transform 1.4s ease .5s;
+    opacity: 0; transition: opacity .3s;
     pointer-events: none;
   }
-  #title.show { opacity: 1; transform: none; animation: glow 3.2s ease-in-out 2s infinite; }
+  #title.show { opacity: 1; animation: glow 3.2s ease-in-out 3s infinite; }
+  /* Letter by letter: each rises out of a blur, one after another. */
+  #title .w { display: inline-block; white-space: nowrap; }
+  #title .w span {
+    display: inline-block; opacity: 0; transform: translateY(.35em); filter: blur(6px);
+    transition: opacity .9s ease, transform .9s cubic-bezier(.2, .8, .2, 1), filter .9s ease;
+  }
+  #title.show .w span { opacity: 1; transform: none; filter: none; }
 
   /* Gift box */
   #gift {
@@ -146,6 +160,7 @@
   @keyframes glow { 50% { text-shadow: 0 0 26px rgba(255, 90, 140, .55); } }
   @media (prefers-reduced-motion: reduce) {
     #gift, #gift::before, #hint, #title.show { animation: none; }
+    #title .w span { transition: none; }
   }
 </style>
 </head>
@@ -398,13 +413,14 @@ function setup() {
 
   cx = W / 2;
   cy = top + (H - top) / 2 - 2.5 * sy;  // shift up: the heart is taller below its origin
-  // Centre title + heart + closing line as one group when there is height to spare.
-  const slack = H - (cy + lowest + msg.offsetHeight + 20);
-  if (slack > 0) cy += slack / 2;
+  // On tall screens, lift the whole group (title, heart, closing line) towards the top.
+  cy = Math.min(cy, H * 0.08 + title.offsetHeight + 2 * scale + 13 * sy);
   // On tall screens there is room to spare: bring the title down next to the heart.
   const heartTop = cy - 13 * sy;
   title.style.top = Math.max(title.offsetTop, heartTop - title.offsetHeight - 2 * scale) + "px";
   love.style.transformOrigin = `${cx}px ${cy}px`;
+  love.style.setProperty("--cx", `${cx}px`);
+  love.style.setProperty("--cy", `${cy - 2 * sy}px`);
   msg.style.top = Math.min(cy + lowest, H - msg.offsetHeight - 10) + "px";
   if (opened && !heartRunning) { heartRunning = true; requestAnimationFrame(heartFrame); }
 }
@@ -428,7 +444,10 @@ function explode(x, y, R, heart) {
 }
 
 function launch() {
-  rockets.push({ x: rand(W * 0.15, W * 0.85), y: H, ty: rand(H * 0.08, H * 0.35), v: rand(H * 0.7, H * 0.95) });
+  // Burst in the free space under the closing line if there is room, else up high.
+  const below = msg.getBoundingClientRect().bottom;
+  const [lo, hi] = H - below > H * 0.3 ? [below + H * 0.08, H * 0.8] : [H * 0.08, H * 0.35];
+  rockets.push({ x: rand(W * 0.15, W * 0.85), y: H, ty: rand(lo, hi), v: rand(H * 0.7, H * 0.95) });
 }
 
 function bgFrame(now) {
@@ -523,21 +542,38 @@ function bgFrame(now) {
 }
 
 // ---- Heart: phrases pop in one by one; finished ones are baked into a cache ----
+// Each phrase rises a little into place as it fades in.
 function drawPhrase(c, s, k) {
-  c.globalAlpha = k;
   c.font = s.font;
   c.fillStyle = s.color;
   if (k >= 1) {
     c.fillText(s.text, cx + s.x, cy + s.y);
-  } else {
-    const grow = 1 + 0.9 * (1 - k) ** 2;
-    c.save();
-    c.translate(cx + s.x, cy + s.y);
-    c.scale(grow, grow);
-    c.fillText(s.text, 0, 0);
-    c.restore();
+    return;
   }
+  const e = 1 - (1 - k) ** 3;  // ease out
+  c.globalAlpha = e;
+  c.save();
+  c.translate(cx + s.x, cy + s.y + 12 * (1 - e));
+  c.scale(0.9 + 0.1 * e, 0.9 + 0.1 * e);
+  c.fillText(s.text, 0, 0);
+  c.restore();
   c.globalAlpha = 1;
+}
+
+// A diagonal band of light that sweeps across the finished heart every few seconds.
+function sweep(now) {
+  const t = ((now - start - DRAW_MS) % 6000) / 1800;
+  if (t < 0 || t > 1) return;
+  const p = -400 + t * (W + 800);
+  const band = ctx.createLinearGradient(p, 0, p + 220, 130);
+  band.addColorStop(0, "rgba(255, 240, 228, 0)");
+  band.addColorStop(0.5, "rgba(255, 240, 228, 0.6)");
+  band.addColorStop(1, "rgba(255, 240, 228, 0)");
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";  // only lights up the words
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
 }
 
 function heartFrame(now) {
@@ -548,9 +584,13 @@ function heartFrame(now) {
   ctx.drawImage(cache, 0, 0, W, H);
   for (let i = baked; i < shown; i++) drawPhrase(ctx, spots[i], clamp01((elapsed - i * delay) / FADE_MS));
   if (baked < spots.length) return requestAnimationFrame(heartFrame);
-  heartRunning = false;
-  if (!reduceMotion) love.classList.add("beat");
-  finale();
+  if (!finaleDone) {
+    if (!reduceMotion) love.classList.add("beat");
+    finale();
+  }
+  if (reduceMotion) { heartRunning = false; return; }
+  sweep(now);
+  requestAnimationFrame(heartFrame);
 }
 
 // Once the heart and the name are complete: fireworks, a heartbeat buzz and the closing line.
@@ -671,6 +711,15 @@ gift.addEventListener("click", () => {
     setTimeout(() => { gift.hidden = true; }, 1500);
   }, wait);
 });
+
+// Split the title into letters (kept inside their words so lines only break between words).
+{
+  let i = 0;
+  title.setAttribute("aria-label", title.textContent);
+  title.innerHTML = title.textContent.split(" ").map(word => `<span class="w" aria-hidden="true">${
+    [...word].map(ch => `<span style="transition-delay:${(0.4 + 0.045 * i++).toFixed(3)}s">${ch}</span>`).join("")
+  }</span>`).join(" ");
+}
 
 let resizeTimer;
 addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(setup, 200); });
