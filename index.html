@@ -216,87 +216,69 @@ function heartCurve(sx, sy, points = 600) {
 // Rose at the top of the heart, deep red at the bottom, with a few champagne highlights.
 const GOLD = ["#f1dcae", "#e2c48d", "#fff4e0"];
 const ROSE = ["#ff6b93", "#e8436f", "#ffb3c6"];
-function colorFor(t, outline) {
+function colorFor(t) {
   if (Math.random() < 0.07) return pick(GOLD);
   const hue = 343 + 15 * t + rand(-4, 4);
-  return `hsl(${hue}, 82%, ${outline ? 70 : rand(55, 66)}%)`;
+  return `hsl(${hue}, 82%, ${rand(56, 68)}%)`;
 }
 
-// Outline phrases along the curve, then fill rows top to bottom around the name; nothing overlaps.
+// Phrases set in even horizontal rows, like lines of text. Each row is spread so its ends
+// touch the heart's edge, which is what draws the shape; the name's box is kept clear.
 function layout(scale, sy, name) {
   const curve = heartCurve(scale, sy);
   const ys = curve.map(p => p[1]);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
-  // On phones the heart is small, so text gets a floor size to stay readable (fewer, bigger phrases).
-  const ts = Math.max(scale, 19);
-  const outlineSize = 0.6 * ts;
-  const fillSizes = [0.4, 0.45, 0.5, 0.56].map(k => k * ts);
-  const rowGap = 0.52 * ts, pad = 0.05 * ts, step = 0.1 * ts;
-  // Ray-casting point-in-polygon test against a lighter copy of the curve.
-  const poly = curve.filter((_, i) => i % 3 === 0);
-  const inside = (x, y) => {
-    let hit = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [xi, yi] = poly[i], [xj, yj] = poly[j];
-      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
-    }
-    return hit;
-  };
+  // On phones the heart is small, so text gets a floor size to stay readable.
+  const ts = Math.max(scale, 22);
+  const sizes = [0.44, 0.5, 0.56].map(k => k * ts);
+  const rowGap = 0.74 * ts, gap = 0.4 * ts, inset = 0.12 * ts;
+  const nameL = name.x - name.w / 2 - scale * 0.5, nameR = name.x + name.w / 2 + scale * 0.5;
+  const nameT = name.y - name.size * 0.6, nameB = name.y + name.size * 0.5;
+  const width = (text, size) => { ctx.font = `bold ${size}px ${FONT}`; return ctx.measureText(text).width; };
   const spots = [];
-  const boxes = [[name.x - name.w / 2 - scale * 0.4, name.y - name.size * 0.6,
-                  name.x + name.w / 2 + scale * 0.4, name.y + name.size * 0.48]];
-  const font = size => `bold ${size}px ${FONT}`;
-  const measure = (text, size) => { ctx.font = font(size); return ctx.measureText(text).width; };
 
-  function place(x, y, text, size, outline) {
-    const w = measure(text, size) / 2 + pad, h = size * 0.5;
-    const box = [x - w, y - h, x + w, y + h];
-    if (cx + box[0] < 4 || cx + box[2] > W - 4) return false;  // keep every phrase on screen
-    const [l, t, r, b] = [box[0] + pad, box[1] + 1, box[2] - pad, box[3] - 1];
-    if (!(inside(l, t) && inside(r, t) && inside(l, b) && inside(r, b))) return false;  // and inside the heart
-    if (boxes.some(b => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) return false;
-    boxes.push(box);
-    spots.push({ x, y, text, font: font(size), color: colorFor((y - minY) / (maxY - minY), outline) });
-    return true;
-  }
-
-  // Outline phrases sit just inside the line (not centred on it), so the edge stays crisp
-  // and nothing spills off narrow screens.
-  const n = curve.length;
-  for (let i = 0; i < n; i += 2) {
-    const [px, py] = curve[i];
-    const [ax, ay] = curve[(i - 1 + n) % n], [bx, by] = curve[(i + 1) % n];
-    let nX = ay - by, nY = bx - ax;  // normal to the curve here
-    const len = Math.hypot(nX, nY) || 1;
-    nX /= len;
-    nY /= len;
-    if (nX * -px + nY * -py < 0) { nX = -nX; nY = -nY; }  // point it toward the middle of the heart
-    for (let tries = 0; tries < 4; tries++) {  // a shorter phrase may fit where a long one doesn't
-      const text = pick(PHRASES);
-      const push = (measure(text, outlineSize) / 2 + pad) * Math.abs(nX) + outlineSize * 0.5 * Math.abs(nY) + 2;
-      if (place(px + nX * push, py + nY * push, text, outlineSize, true)) break;
+  function fillRow(a, b, y) {
+    const row = [];
+    let used = 0;
+    for (let misses = 0; misses < 40;) {  // a long phrase that doesn't fit: try a shorter one
+      const text = pick(PHRASES), size = pick(sizes), w = width(text, size);
+      const add = (row.length ? gap : 0) + w;
+      if (used + add > b - a) { misses++; continue; }
+      used += add;
+      row.push({ text, size, w });
+    }
+    if (!row.length) {  // the narrow tip: one short phrase, allowed to overhang a little
+      const w = width("사랑해", sizes[0]);
+      if (w > b - a + 2 * inset + ts) return;
+      row.push({ text: "사랑해", size: sizes[0], w });
+      used = w;
+    }
+    // Spread the leftover space into the gaps (capped, so short rows don't look stretched).
+    const extra = row.length > 1 ? Math.min((b - a - used) / (row.length - 1), gap * 3.5) : 0;
+    let x = (a + b) / 2 - (used + extra * (row.length - 1)) / 2;
+    for (const r of row) {
+      spots.push({ x: x + r.w / 2, y, text: r.text, font: `bold ${r.size}px ${FONT}`,
+                   color: colorFor((y - minY) / (maxY - minY)) });
+      x += r.w + gap + extra;
     }
   }
-  const outlineCount = spots.length;
 
-  for (let y = minY + rowGap / 2; y < maxY; y += rowGap) {
-    // Where this row crosses the heart: pairs of (left, right) inside spans.
-    const xs = [];
+  for (let y = minY + rowGap * 0.6; y < maxY - rowGap * 0.2; y += rowGap) {
+    const xs = [];  // where this row crosses the heart: (left, right) pairs
     curve.forEach(([x1, y1], i) => {
       const [x2, y2] = curve[(i + 1) % curve.length];
       if ((y1 <= y) !== (y2 <= y)) xs.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1));
     });
     xs.sort((a, b) => a - b);
+    const onName = y + 0.3 * ts > nameT && y - 0.3 * ts < nameB;
     for (let j = 0; j + 1 < xs.length; j += 2) {
-      for (let x = xs[j], misses = 0; x < xs[j + 1] && misses < 25;) {
-        const text = pick(PHRASES), size = pick(fillSizes);
-        const width = measure(text, size);
-        if (x + width > xs[j + 1]) { misses++; continue; }  // too long: try a shorter phrase
-        x += place(x + width / 2, y, text, size, false) ? width + step : step;
-      }
+      const a = xs[j] + inset, b = xs[j + 1] - inset;
+      if (!onName) { fillRow(a, b, y); continue; }
+      if (nameL - a > ts) fillRow(a, Math.min(b, nameL), y);  // split around the name
+      if (b - nameR > ts) fillRow(Math.max(a, nameR), b, y);
     }
   }
-  return { spots, outlineCount };
+  return spots;
 }
 
 // ---- Sound, made in the browser (no audio files): a music-box note, a chime, a looping tune ----
@@ -352,7 +334,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let W = 0, H = 0, dpr = 1, cx = 0, cy = 0;
-let spots = [], outlineCount = 0, name = null, delay = 40, baked = 0;
+let spots = [], name = null, delay = 40, baked = 0;
 let stars = [], floaters = [], sparks = [], fw = [], rockets = [], shooting = [];
 let opened = false, start = 0, heartRunning = false, nextFloat = 0, lastBg = 0, lastName = 0;
 let finaleDone = false, nextShoot = 0;
@@ -381,9 +363,12 @@ function setup() {
   const fitH = (H - top - 10) / 33;
   const scale = Math.min(W / (W < H ? 34 : 38), fitH);
   // Phones in portrait have height to spare: stretch the heart a little taller to fill it.
-  const sy = W < H ? Math.min(scale * 1.3, fitH) : scale;
+  const sy = W < H ? Math.min(scale * 1.15, fitH) : scale;
   cx = W / 2;
   cy = top + (H - top) / 2 - 2.5 * sy;  // shift up: the heart is taller below its origin
+  // Centre title + heart + closing line as one group when there is height to spare.
+  const slack = H - (cy + 17 * sy + scale + msg.offsetHeight + 20);
+  if (slack > 0) cy += slack / 2;
   // On tall screens there is room to spare: bring the title down next to the heart.
   const heartTop = cy - 13 * sy;
   title.style.top = Math.max(title.offsetTop, heartTop - title.offsetHeight - 2 * scale) + "px";
@@ -392,7 +377,7 @@ function setup() {
   const size = 4.4 * scale;
   nx.font = `${size}px ${NAME_FONT}`;
   name = { x: 0, y: -2.2 * sy, size, w: nx.measureText(NAME).width, font: nx.font };
-  ({ spots, outlineCount } = layout(scale, sy, name));
+  spots = layout(scale, sy, name);
   delay = DRAW_MS / spots.length;
   baked = 0;
   // The closing message sits under the heart's tip (the curve reaches 17 units down).
@@ -569,9 +554,8 @@ function nameFrame(now) {
   const dt = Math.min(0.05, (now - (lastName || now)) / 1000);
   lastName = now;
   nx.clearRect(0, 0, W, H);
-  const fillStart = outlineCount * delay;
-  const fillTime = Math.max(1, (spots.length - outlineCount) * delay);
-  const progress = clamp01((now - start - fillStart) / fillTime);
+  const fillTime = Math.max(1, spots.length * delay);
+  const progress = clamp01((now - start) / fillTime);
 
   if (progress > 0) {
     const { x, y, size, w, font } = name;
@@ -589,7 +573,7 @@ function nameFrame(now) {
     nx.restore();
 
     if (progress >= 1 && !reduceMotion) {
-      const t = ((now - start - fillStart - fillTime) % 4200) / 1500;  // sweep, then rest
+      const t = ((now - start - fillTime) % 4200) / 1500;  // sweep, then rest
       if (t < 1) {
         const band = left + full * (t * 1.4 - 0.2);
         const shine = nx.createLinearGradient(band - size * 0.8, 0, band + size * 0.8, 0);
