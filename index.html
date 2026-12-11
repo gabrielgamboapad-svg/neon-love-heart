@@ -175,6 +175,7 @@
 <p id="hint">Toca tu regalo</p>
 <p id="msg">Y en cada idioma, te elijo a ti<small id="tapHint">Toca la pantalla</small></p>
 <button id="mute" aria-label="Silenciar la música"></button>
+<audio id="song" src="cancion.mp3" loop preload="auto"></audio>
 <script>
 const NAME = "Janeth";
 const PHRASES = [
@@ -202,6 +203,7 @@ const PHRASES = [
 // Speed knobs.
 const DRAW_MS = 12000;  // how long the whole heart takes to draw
 const FADE_MS = 450;    // how long each phrase takes to pop in
+const SONG_VOLUME = 0.3;  // cancion.mp3 volume, 0 to 1 (kept low so it plays softly)
 
 const FONT = '"Segoe UI", system-ui, sans-serif';
 const NAME_FONT = '"Great Vibes", cursive';
@@ -690,8 +692,18 @@ gift.addEventListener("click", () => {
     master = ac.createGain();
     master.connect(ac.destination);
     chime(wait / 1000);
-    nextBar = ac.currentTime + wait / 1000 + 1.6;
-    setInterval(scheduleMusic, 300);
+    // Play cancion.mp3 quietly, fading in; the volume goes through Web Audio so it also
+    // applies on iPhone. Without the file, the built-in piano waltz plays instead.
+    const song = $("song"), songGain = ac.createGain();
+    songGain.gain.value = 0;
+    ac.createMediaElementSource(song).connect(songGain).connect(master);
+    song.play().then(() => {
+      songGain.gain.setValueAtTime(0, ac.currentTime);
+      songGain.gain.linearRampToValueAtTime(SONG_VOLUME, ac.currentTime + 4);
+    }).catch(() => {
+      nextBar = ac.currentTime + 1.2;
+      setInterval(scheduleMusic, 300);
+    });
     mute.classList.add("show");
   } catch { ac = null; /* no sound is fine */ }
   navigator.vibrate?.([30, 50, 30]);
