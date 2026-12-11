@@ -216,14 +216,15 @@ function heartCurve(sx, sy, points = 600) {
 // Rose at the top of the heart, deep red at the bottom, with a few champagne highlights.
 const GOLD = ["#f1dcae", "#e2c48d", "#fff4e0"];
 const ROSE = ["#ff6b93", "#e8436f", "#ffb3c6"];
-function colorFor(t) {
+function colorFor(t, edge) {
   if (Math.random() < 0.07) return pick(GOLD);
   const hue = 343 + 15 * t + rand(-4, 4);
-  return `hsl(${hue}, 82%, ${rand(56, 68)}%)`;
+  return `hsl(${hue}, 82%, ${edge ? 70 : rand(56, 66)}%)`;
 }
 
 // Phrases set in even horizontal rows, like lines of text. Each row is spread so its ends
 // touch the heart's edge, which is what draws the shape; the name's box is kept clear.
+// The words on the edge come first in the list, so the outline appears before the middle.
 function layout(scale, sy, name) {
   const curve = heartCurve(scale, sy);
   const ys = curve.map(p => p[1]);
@@ -235,9 +236,9 @@ function layout(scale, sy, name) {
   const nameL = name.x - name.w / 2 - scale * 0.5, nameR = name.x + name.w / 2 + scale * 0.5;
   const nameT = name.y - name.size * 0.6, nameB = name.y + name.size * 0.5;
   const width = (text, size) => { ctx.font = `bold ${size}px ${FONT}`; return ctx.measureText(text).width; };
-  const spots = [];
+  const spots = [], edges = [];
 
-  function fillRow(a, b, y) {
+  function fillRow(a, b, y, edgeL, edgeR) {
     const row = [];
     let used = 0;
     for (let misses = 0; misses < 40;) {  // a long phrase that doesn't fit: try a shorter one
@@ -247,20 +248,16 @@ function layout(scale, sy, name) {
       used += add;
       row.push({ text, size, w });
     }
-    if (!row.length) {  // the narrow tip: one short phrase, allowed to overhang a little
-      const w = width("사랑해", sizes[0]);
-      if (w > b - a + 2 * inset + ts) return;
-      row.push({ text: "사랑해", size: sizes[0], w });
-      used = w;
-    }
+    if (!row.length || (row.length < 2 && y > nameB)) return;  // no lone words trailing down the tip
     // Spread the leftover space into the gaps (capped, so short rows don't look stretched).
     const extra = row.length > 1 ? Math.min((b - a - used) / (row.length - 1), gap * 3.5) : 0;
     let x = (a + b) / 2 - (used + extra * (row.length - 1)) / 2;
-    for (const r of row) {
-      spots.push({ x: x + r.w / 2, y, text: r.text, font: `bold ${r.size}px ${FONT}`,
-                   color: colorFor((y - minY) / (maxY - minY)) });
+    row.forEach((r, i) => {
+      const edge = (i === 0 && edgeL) || (i === row.length - 1 && edgeR);
+      (edge ? edges : spots).push({ x: x + r.w / 2, y, text: r.text, font: `bold ${r.size}px ${FONT}`,
+                                    color: colorFor((y - minY) / (maxY - minY), edge) });
       x += r.w + gap + extra;
-    }
+    });
   }
 
   for (let y = minY + rowGap * 0.6; y < maxY - rowGap * 0.2; y += rowGap) {
@@ -273,12 +270,24 @@ function layout(scale, sy, name) {
     const onName = y + 0.3 * ts > nameT && y - 0.3 * ts < nameB;
     for (let j = 0; j + 1 < xs.length; j += 2) {
       const a = xs[j] + inset, b = xs[j + 1] - inset;
-      if (!onName) { fillRow(a, b, y); continue; }
-      if (nameL - a > ts) fillRow(a, Math.min(b, nameL), y);  // split around the name
-      if (b - nameR > ts) fillRow(Math.max(a, nameR), b, y);
+      if (!onName) { fillRow(a, b, y, true, true); continue; }
+      if (nameL - a > ts) fillRow(a, Math.min(b, nameL), y, true, false);  // split around the name
+      if (b - nameR > ts) fillRow(Math.max(a, nameR), b, y, false, true);
     }
   }
-  return spots;
+  // Order the edge words by where they sit on the outline, counted from the dip at the top
+  // down both sides at once, so the shape traces itself from the top down to the tip.
+  const along = s => {
+    let best = 0, d = Infinity;
+    curve.forEach(([px, py], i) => {
+      const e = (px - s.x) ** 2 + (py - s.y) ** 2;
+      if (e < d) { d = e; best = i; }
+    });
+    return Math.min(best, curve.length - best);
+  };
+  edges.forEach(s => { s.k = along(s); });
+  edges.sort((p, q) => p.k - q.k);
+  return { spots: [...edges, ...spots], outlineCount: edges.length };
 }
 
 // ---- Sound, made in the browser (no audio files): a music-box note, a chime, a looping tune ----
@@ -291,7 +300,7 @@ function note(midi, t, vol, dur = 1.8) {
   gain.gain.exponentialRampToValueAtTime(0.0005, t + dur);
   gain.connect(master);
   const f = 440 * 2 ** ((midi - 69) / 12);
-  for (const [mul, amp] of [[1, 1], [3, 0.12]]) {  // a faint overtone gives the music-box ring
+  for (const [mul, amp] of [[1, 1], [2, 0.25], [3, 0.07]]) {  // overtones give a soft piano ring
     const osc = ac.createOscillator(), g = ac.createGain();
     osc.frequency.value = f * mul;
     g.gain.value = amp;
@@ -305,16 +314,31 @@ function chime(delay) {
   [72, 76, 79, 84, 88].forEach((m, i) => note(m, ac.currentTime + delay + i * 0.11, 0.1));
 }
 
-// An original music-box loop: C, G, Am, F arpeggios with a simple tune on top.
-const CHORDS = [[60, 67, 72, 76], [55, 62, 67, 71], [57, 64, 69, 72], [53, 60, 65, 69]];
-const TUNE = [[76, 79], [74, 71], [72, 76], [77, 76]];
-const STEP = 0.3;  // seconds per arpeggio note
+// An original slow piano waltz in A minor (Am F C G F C Dm E) with its own melody.
+// Each bar: [bass root, minor chord?, melody as [note, beats]].
+const BEAT = 0.55;  // seconds per beat, three beats a bar
+const SONG = [
+  [45, true, [[76, 2], [74, 1]]],
+  [41, false, [[72, 2], [69, 1]]],
+  [48, false, [[67, 2], [72, 1]]],
+  [43, false, [[74, 3]]],
+  [41, false, [[77, 2], [76, 1]]],
+  [48, false, [[76, 1], [74, 1], [72, 1]]],
+  [50, true, [[74, 2], [77, 1]]],
+  [40, false, [[76, 2], [71, 1]]],
+];
 function scheduleMusic() {
   while (nextBar < ac.currentTime + 1.5) {
-    const [a, b, c, d] = CHORDS[bar % 4];
-    [a, b, c, d, c, b, c, d].forEach((m, i) => note(m, nextBar + i * STEP, 0.035));
-    TUNE[bar % 4].forEach((m, i) => note(m, nextBar + i * 4 * STEP, 0.07, 2.6));
-    nextBar += 8 * STEP;
+    const [r, minor, tune] = SONG[bar % SONG.length];
+    const third = r + 12 + (minor ? 3 : 4);
+    // Broken chord in eighth notes: low root, fifth, octave, third, octave, fifth.
+    [r, r + 7, r + 12, third, r + 12, r + 7].forEach((m, i) => note(m, nextBar + i * BEAT / 2, i ? 0.03 : 0.05, 2.2));
+    let t = nextBar;
+    for (const [m, beats] of tune) {
+      note(m, t, 0.075, beats * BEAT + 1.2);
+      t += beats * BEAT;
+    }
+    nextBar += 3 * BEAT;
     bar++;
   }
 }
@@ -334,7 +358,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let W = 0, H = 0, dpr = 1, cx = 0, cy = 0;
-let spots = [], name = null, delay = 40, baked = 0;
+let spots = [], outlineCount = 0, name = null, delay = 40, baked = 0;
 let stars = [], floaters = [], sparks = [], fw = [], rockets = [], shooting = [];
 let opened = false, start = 0, heartRunning = false, nextFloat = 0, lastBg = 0, lastName = 0;
 let finaleDone = false, nextShoot = 0;
@@ -364,24 +388,24 @@ function setup() {
   const scale = Math.min(W / (W < H ? 34 : 38), fitH);
   // Phones in portrait have height to spare: stretch the heart a little taller to fill it.
   const sy = W < H ? Math.min(scale * 1.15, fitH) : scale;
+  const size = 4.4 * scale;
+  nx.font = `${size}px ${NAME_FONT}`;
+  name = { x: 0, y: -2.2 * sy, size, w: nx.measureText(NAME).width, font: nx.font };
+  ({ spots, outlineCount } = layout(scale, sy, name));
+  delay = DRAW_MS / spots.length;
+  baked = 0;
+  const lowest = Math.max(...spots.map(s => s.y)) + 1.6 * scale;  // just under the last row
+
   cx = W / 2;
   cy = top + (H - top) / 2 - 2.5 * sy;  // shift up: the heart is taller below its origin
   // Centre title + heart + closing line as one group when there is height to spare.
-  const slack = H - (cy + 17 * sy + scale + msg.offsetHeight + 20);
+  const slack = H - (cy + lowest + msg.offsetHeight + 20);
   if (slack > 0) cy += slack / 2;
   // On tall screens there is room to spare: bring the title down next to the heart.
   const heartTop = cy - 13 * sy;
   title.style.top = Math.max(title.offsetTop, heartTop - title.offsetHeight - 2 * scale) + "px";
   love.style.transformOrigin = `${cx}px ${cy}px`;
-
-  const size = 4.4 * scale;
-  nx.font = `${size}px ${NAME_FONT}`;
-  name = { x: 0, y: -2.2 * sy, size, w: nx.measureText(NAME).width, font: nx.font };
-  spots = layout(scale, sy, name);
-  delay = DRAW_MS / spots.length;
-  baked = 0;
-  // The closing message sits under the heart's tip (the curve reaches 17 units down).
-  msg.style.top = Math.min(cy + 17 * sy + scale, H - msg.offsetHeight - 10) + "px";
+  msg.style.top = Math.min(cy + lowest, H - msg.offsetHeight - 10) + "px";
   if (opened && !heartRunning) { heartRunning = true; requestAnimationFrame(heartFrame); }
 }
 
@@ -554,8 +578,10 @@ function nameFrame(now) {
   const dt = Math.min(0.05, (now - (lastName || now)) / 1000);
   lastName = now;
   nx.clearRect(0, 0, W, H);
-  const fillTime = Math.max(1, spots.length * delay);
-  const progress = clamp01((now - start) / fillTime);
+  // The name is written while the middle fills, after the outline has traced the shape.
+  const fillStart = outlineCount * delay;
+  const fillTime = Math.max(1, (spots.length - outlineCount) * delay);
+  const progress = clamp01((now - start - fillStart) / fillTime);
 
   if (progress > 0) {
     const { x, y, size, w, font } = name;
@@ -573,7 +599,7 @@ function nameFrame(now) {
     nx.restore();
 
     if (progress >= 1 && !reduceMotion) {
-      const t = ((now - start - fillTime) % 4200) / 1500;  // sweep, then rest
+      const t = ((now - start - fillStart - fillTime) % 4200) / 1500;  // sweep, then rest
       if (t < 1) {
         const band = left + full * (t * 1.4 - 0.2);
         const shine = nx.createLinearGradient(band - size * 0.8, 0, band + size * 0.8, 0);
