@@ -133,6 +133,31 @@
   }
   #msg small.hide { opacity: 0; animation: none; }
 
+  /* The letter: a dark wine card with a fine gold edge, over a blurred heart. */
+  #letter {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+    background: rgba(10, 1, 6, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility 0s .9s;
+  }
+  #letter.show { opacity: 1; visibility: visible; transition: opacity .9s ease; }
+  #letter .paper {
+    box-sizing: border-box; width: 100%; max-width: 34em; max-height: 100%; overflow-y: auto;
+    padding: 34px 26px 26px; border-radius: 4px; text-align: center; color: #f3dcc8;
+    background: linear-gradient(160deg, rgba(90, 15, 42, .94), rgba(34, 4, 15, .96));
+    border: 1px solid rgba(226, 196, 141, .45);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .6), 0 0 60px rgba(255, 60, 110, .15);
+    font: italic 500 clamp(19px, 4.8vw, 24px)/1.55 "Cormorant Garamond", Georgia, serif;
+    transform: translateY(18px) scale(.97); transition: transform .9s cubic-bezier(.2, .8, .2, 1);
+  }
+  #letter.show .paper { transform: none; }
+  #letter p { margin: 0 0 1.3em; white-space: pre-line; }
+  #letterClose {
+    padding: 11px 20px; border-radius: 30px; cursor: pointer; color: #e2c48d;
+    background: none; border: 1px solid rgba(226, 196, 141, .5);
+    font: 500 13px "Cormorant Garamond", Georgia, serif; letter-spacing: .3em; text-transform: uppercase;
+  }
+  #letterClose:hover, #letterClose:focus-visible { background: rgba(226, 196, 141, .12); outline: none; }
+
   #mute {
     position: fixed; top: 10px; right: 10px; width: 42px; height: 42px; padding: 0;
     display: grid; place-items: center; color: #e2c48d;
@@ -174,30 +199,49 @@
 <button id="gift" aria-label="Abrir el regalo"><span class="lid"></span><span class="box"></span></button>
 <p id="hint">Toca tu regalo</p>
 <p id="msg">Y en cada idioma, te elijo a ti<small id="tapHint">Toca la pantalla</small></p>
+<div id="letter" role="dialog" aria-modal="true" aria-label="Carta para Janeth">
+  <div class="paper">
+    <p>[ESCRIBE AQUÍ TU CARTA]</p>
+    <button id="letterClose">Volver al corazón</button>
+  </div>
+</div>
 <button id="mute" aria-label="Silenciar la música"></button>
 <audio id="song" src="cancion.mp3#t=17.5" preload="auto"></audio>
 <script>
 const NAME = "Janeth";
+// One phrase per language; each appears only once in the heart.
+const STAR = "Te amo";  // Spanish: set larger and in white
 const PHRASES = [
   // Europe
-  "Te amo", "Te quiero", "I love you", "Je t'aime", "Ti amo", "Eu te amo", "Ich liebe dich",
+  STAR, "I love you", "Je t'aime", "Ti amo", "Eu te amo", "Ich liebe dich",
   "Ik hou van jou", "Jag älskar dig", "Jeg elsker deg", "Jeg elsker dig", "Minä rakastan sinua",
   "Ég elska þig", "Kocham cię", "Miluji tě", "Ľúbim ťa", "Szeretlek", "Te iubesc", "Volim te",
   "Aš tave myliu", "Es tevi mīlu", "Ma armastan sind", "Tá grá agam duit", "T'estimo",
   "Maite zaitut", "Quérote", "Të dua", "Σ' αγαπώ", "Я тебя люблю", "Я тебе кохаю",
-  "Обичам те", "Волим те", "Mi amas vin",
-  // Middle East & Caucasus
+  "Обичам те", "Волим те", "Mi amas vin", "Rwy'n dy garu di", "Tha gaol agam ort",
+  "Da garout a ran", "Ik hâld fan dy", "Ech hunn dech gär", "Jau t'am", "T'aimi", "Quiérote",
+  "Inħobbok", "Ljubim te", "Те сакам", "Я цябе кахаю", "Eg elski teg", "איך האב דיך ליב",
+  // Middle East, Caucasus & Central Asia
   "Seni seviyorum", "أحبك", "אני אוהב אותך", "دوستت دارم", "Ես քեզ սիրում եմ", "მიყვარხარ",
+  "Səni sevirəm", "Ez ji te hez dikim", "زه تا سره مینه لرم", "Мин сине яратам", "Мен сені сүйемін",
+  "Men seni sevaman", "Мен сени сүйөм", "Ман туро дӯст медорам", "Men seni söýýärin",
   // South & Southeast Asia
   "मैं तुमसे प्यार करता हूँ", "আমি তোমাকে ভালোবাসি", "நான் உன்னை காதலிக்கிறேன்",
   "میں تم سے محبت کرتا ہوں", "म तिमीलाई माया गर्छु", "ฉันรักเธอ", "Anh yêu em",
-  "Aku cinta kamu", "Saya cintakan awak", "Mahal kita",
+  "Aku cinta kamu", "Saya cintakan awak", "Mahal kita", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "હું તને પ્રેમ કરું છું",
+  "मी तुझ्यावर प्रेम करतो", "నేను నిన్ను ప్రేమిస్తున్నాను", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ",
+  "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "මම ඔයාට ආදරෙයි", "ខ្ញុំស្រឡាញ់អ្នក", "ຂ້ອຍຮັກເຈົ້າ", "ချစ်တယ်",
+  "Kuv hlub koj", "Aku tresna marang kowe", "Gihigugma tika",
   // East Asia
   "我爱你", "愛してる", "사랑해", "Би чамд хайртай",
   // Africa
-  "Nakupenda", "Ngiyakuthanda", "Ek is lief vir jou", "እወድሃለሁ", "Mo nifẹ rẹ",
+  "Nakupenda", "Ngiyakuthanda", "Ndiyakuthanda", "Ek is lief vir jou", "እወድሻለሁ", "Mo nifẹ rẹ",
+  "A hụrụ m gị n'anya", "Ina sonki", "Waan ku jeclahay", "Ndinokuda", "Tiako ianao", "Ndagukunda",
+  "Nalingi yo", "Me dɔ wo", "Dama la nob", "Ke a o rata", "Ke a go rata",
   // Americas & Pacific
-  "Munakuyki", "Rohayhu", "Aloha au iā ʻoe",
+  "Munakuyki", "Rohayhu", "Aloha au iā ʻoe", "Mwen renmen ou", "Nimitztlazohtla",
+  "Asavakkit", "Kei te aroha au ki a koe", "Ou te alofa ia te oe", "ʻOku ou ʻofa ʻiate koe",
+  "Au domoni iko",
 ];
 
 // Speed knobs.
@@ -243,43 +287,27 @@ function colorFor(t, edge) {
 }
 
 // Phrases set in even horizontal rows, like lines of text. Each row is spread so its ends
-// touch the heart's edge, which is what draws the shape; the name's box is kept clear.
+// touch the heart's edge, which is what draws the shape; the name and a margin around it
+// are kept clear. Every phrase is used at most once; k scales the text up until there are
+// enough phrases to fill the heart. Returns ok: false when they run out.
 // The words on the edge come first in the list, so the outline appears before the middle.
-function layout(scale, sy, name) {
+const unitW = new Map();  // each phrase's width at 1px, so any size is a multiplication
+function layout(scale, sy, name, k) {
   const curve = heartCurve(scale, sy);
   const ys = curve.map(p => p[1]);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
   // On phones the heart is small, so text gets a floor size to stay readable.
-  const ts = Math.max(scale, 22);
-  const sizes = [0.44, 0.5, 0.56].map(k => k * ts);
-  const rowGap = 0.74 * ts, gap = 0.4 * ts, inset = 0.12 * ts;
-  const nameL = name.x - name.w / 2 - scale * 0.5, nameR = name.x + name.w / 2 + scale * 0.5;
-  const nameT = name.y - name.size * 0.6, nameB = name.y + name.size * 0.5;
-  const width = (text, size) => { ctx.font = `bold ${size}px ${FONT}`; return ctx.measureText(text).width; };
-  const spots = [], edges = [];
+  const ts = Math.max(scale, 24) * k;
+  const sizes = [0.44, 0.5, 0.56].map(f => f * ts), starSize = 0.85 * ts;
+  const rowGap = 0.74 * ts, gap = 0.4 * ts, inset = 0.12 * ts, half = 0.35 * ts, m = 0.5 * ts;
+  const nameL = name.x - name.box.l - m, nameR = name.x + name.box.r + m;
+  const nameT = name.y - name.box.t - m, nameB = name.y + name.box.b + m;
+  const width = (text, size) => {
+    if (!unitW.has(text)) { ctx.font = `bold 100px ${FONT}`; unitW.set(text, ctx.measureText(text).width / 100); }
+    return unitW.get(text) * size;
+  };
 
-  function fillRow(a, b, y, edgeL, edgeR) {
-    const row = [];
-    let used = 0;
-    for (let misses = 0; misses < 40;) {  // a long phrase that doesn't fit: try a shorter one
-      const text = pick(PHRASES), size = pick(sizes), w = width(text, size);
-      const add = (row.length ? gap : 0) + w;
-      if (used + add > b - a) { misses++; continue; }
-      used += add;
-      row.push({ text, size, w });
-    }
-    if (!row.length || (row.length < 2 && y > nameB)) return;  // no lone words trailing down the tip
-    // Spread the leftover space into the gaps (capped, so short rows don't look stretched).
-    const extra = row.length > 1 ? Math.min((b - a - used) / (row.length - 1), gap * 3.5) : 0;
-    let x = (a + b) / 2 - (used + extra * (row.length - 1)) / 2;
-    row.forEach((r, i) => {
-      const edge = (i === 0 && edgeL) || (i === row.length - 1 && edgeR);
-      (edge ? edges : spots).push({ x: x + r.w / 2, y, text: r.text, font: `bold ${r.size}px ${FONT}`,
-                                    color: colorFor((y - minY) / (maxY - minY), edge) });
-      x += r.w + gap + extra;
-    });
-  }
-
+  const segs = [];  // the stretches of each row inside the heart and outside the name
   for (let y = minY + rowGap * 0.6; y < maxY - rowGap * 0.2; y += rowGap) {
     const xs = [];  // where this row crosses the heart: (left, right) pairs
     curve.forEach(([x1, y1], i) => {
@@ -287,14 +315,54 @@ function layout(scale, sy, name) {
       if ((y1 <= y) !== (y2 <= y)) xs.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1));
     });
     xs.sort((a, b) => a - b);
-    const onName = y + 0.3 * ts > nameT && y - 0.3 * ts < nameB;
+    const onName = y + half > nameT && y - half < nameB;
     for (let j = 0; j + 1 < xs.length; j += 2) {
       const a = xs[j] + inset, b = xs[j + 1] - inset;
-      if (!onName) { fillRow(a, b, y, true, true); continue; }
-      if (nameL - a > ts) fillRow(a, Math.min(b, nameL), y, true, false);  // split around the name
-      if (b - nameR > ts) fillRow(Math.max(a, nameR), b, y, false, true);
+      if (!onName) { segs.push({ a, b, y, edgeL: true, edgeR: true }); continue; }
+      if (nameL - a > ts) segs.push({ a, b: Math.min(b, nameL), y, edgeL: true, edgeR: false });  // split around the name
+      if (b - nameR > ts) segs.push({ a: Math.max(a, nameR), b, y, edgeL: false, edgeR: true });
     }
   }
+  const star = segs.find(s => s.y - half > nameB && s.edgeL && s.edgeR);  // first full row under the name
+
+  const pool = PHRASES.filter(p => p !== STAR).map(p => [Math.random(), p]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  const spots = [], edges = [];
+  // The rows under the name first, narrowest first, so the tip gets the short phrases it needs.
+  const under = s => s.y - half > nameB ? 0 : 1;
+  for (const s of [...segs].sort((p, q) => under(p) - under(q) || (p.b - p.a) - (q.b - q.a))) {
+    const room = s.b - s.a, row = [];
+    let used = 0;
+    if (s === star) { used = width(STAR, starSize); row.push({ text: STAR, size: starSize, w: used, star: true }); }
+    const minW = Math.min(...pool.map(p => width(p, sizes[0])));
+    const needTwo = s.y > nameB;  // under the name a row needs two words (no lone words down the tip)
+    for (let i = 0; i < pool.length; i++) {
+      let size = pick(sizes);
+      if (width(pool[i], size) + (row.length ? gap : 0) > room - used) size = sizes[0];  // squeeze in smaller
+      const w = width(pool[i], size), add = (row.length ? gap : 0) + w;
+      const left = room - used - add;
+      // Skip a phrase that fits but leaves a hole no other phrase can fill, unless the row is nearly full.
+      const nearlyFull = used + add >= 0.7 * room && !(needTwo && !row.length);
+      if (left < 0 || (left < gap + minW && !nearlyFull)) continue;
+      used += add;
+      row.push({ text: pool[i], size, w });
+      pool.splice(i--, 1);
+    }
+    if (!row.length || (row.length < 2 && needTwo)) {
+      pool.push(...row.map(r => r.text));
+      continue;
+    }
+    if (s === star) { const st = row.shift(); row.splice(Math.floor(row.length / 2), 0, st); }  // to the middle
+    // Spread the leftover space into the gaps (capped, so short rows don't look stretched).
+    const extra = row.length > 1 ? Math.min((room - used) / (row.length - 1), gap * 3.5) : 0;
+    let x = (s.a + s.b) / 2 - (used + extra * (row.length - 1)) / 2;
+    row.forEach((r, i) => {
+      const edge = !r.star && ((i === 0 && s.edgeL) || (i === row.length - 1 && s.edgeR));
+      (edge ? edges : spots).push({ x: x + r.w / 2, y: s.y, text: r.text, font: `bold ${r.size}px ${FONT}`, glow: r.star,
+                                    color: r.star ? "#fff" : colorFor((s.y - minY) / (maxY - minY), edge) });
+      x += r.w + gap + extra;
+    });
+  }
+  spots.sort((p, q) => p.y - q.y || p.x - q.x);  // the middle fills from the top down
   // Order the edge words by where they sit on the outline, counted from the dip at the top
   // down both sides at once, so the shape traces itself from the top down to the tip.
   const along = s => {
@@ -307,7 +375,7 @@ function layout(scale, sy, name) {
   };
   edges.forEach(s => { s.k = along(s); });
   edges.sort((p, q) => p.k - q.k);
-  return { spots: [...edges, ...spots], outlineCount: edges.length };
+  return { spots: [...edges, ...spots], outlineCount: edges.length, ok: !!star && pool.length >= 6 };
 }
 
 // ---- Sound, made in the browser (no audio files): a music-box note, a chime, a looping tune ----
@@ -410,8 +478,14 @@ function setup() {
   const sy = W < H ? Math.min(scale * 1.15, fitH) : scale;
   const size = 4.4 * scale;
   nx.font = `${size}px ${NAME_FONT}`;
-  name = { x: 0, y: -2.2 * sy, size, w: nx.measureText(NAME).width, font: nx.font };
-  ({ spots, outlineCount } = layout(scale, sy, name));
+  const mt = nx.measureText(NAME);  // the name's real ink, flourishes included
+  name = { x: 0, y: -2.2 * sy, size, w: mt.width, font: nx.font,
+           box: { l: mt.actualBoundingBoxLeft, r: mt.actualBoundingBoxRight,
+                  t: mt.actualBoundingBoxAscent, b: mt.actualBoundingBoxDescent } };
+  let res;
+  for (let k = 1; !(res = layout(scale, sy, name, k)).ok && k < 3; k += 0.04);
+  ({ spots, outlineCount } = res);
+  heartCv.setAttribute("aria-label", `Corazón formado por "te amo" en ${spots.length} idiomas, con el nombre Janeth en el centro`);
   delay = DRAW_MS / spots.length;
   baked = 0;
   const lowest = Math.max(...spots.map(s => s.y)) + 1.6 * scale;  // just under the last row
@@ -549,20 +623,16 @@ function bgFrame(now) {
 // ---- Heart: phrases pop in one by one; finished ones are baked into a cache ----
 // Each phrase rises a little into place as it fades in.
 function drawPhrase(c, s, k) {
+  const e = k >= 1 ? 1 : 1 - (1 - k) ** 3;  // ease out
+  c.save();
   c.font = s.font;
   c.fillStyle = s.color;
-  if (k >= 1) {
-    c.fillText(s.text, cx + s.x, cy + s.y);
-    return;
-  }
-  const e = 1 - (1 - k) ** 3;  // ease out
   c.globalAlpha = e;
-  c.save();
+  if (s.glow) { c.shadowColor = "rgba(255, 80, 130, .85)"; c.shadowBlur = 14; }
   c.translate(cx + s.x, cy + s.y + 12 * (1 - e));
   c.scale(0.9 + 0.1 * e, 0.9 + 0.1 * e);
   c.fillText(s.text, 0, 0);
   c.restore();
-  c.globalAlpha = 1;
 }
 
 // A diagonal band of light that sweeps across the finished heart every few seconds.
@@ -609,14 +679,20 @@ function finale() {
   (function ambient() { setTimeout(() => { launch(); ambient(); }, rand(2500, 5000)); })();
 }
 
-// After the finale, every tap sets off a heart firework with a note.
+// After the finale, a tap sets off a firework with a note and opens the letter.
+const letter = $("letter"), letterClose = $("letterClose");
+const closeLetter = () => letter.classList.remove("show");
 addEventListener("pointerdown", e => {
-  if (!finaleDone || e.target === mute) return;
+  if (!finaleDone || e.target.closest("#mute, #letter")) return;
   explode(e.clientX, e.clientY, Math.min(W, H) * 0.1, false);
   if (ac && !muted) note(pick([79, 81, 84, 86, 88]), ac.currentTime, 0.06);
   navigator.vibrate?.(15);
   tapHint.classList.add("hide");
+  setTimeout(() => { letter.classList.add("show"); letterClose.focus({ preventScroll: true }); }, 350);
 });
+letterClose.addEventListener("click", closeLetter);
+letter.addEventListener("click", e => { if (e.target === letter) closeLetter(); });  // tap outside the card
+addEventListener("keydown", e => { if (e.key === "Escape") closeLetter(); });
 
 // ---- Name: written left to right while the heart fills downward, then a shine sweeps across ----
 function nameFrame(now) {
